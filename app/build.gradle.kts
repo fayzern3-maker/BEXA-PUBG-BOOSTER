@@ -10,8 +10,8 @@ android {
         applicationId = "com.bexa.pubgbooster"
         minSdk = 23
         targetSdk = 34
-        versionCode = 18
-        versionName = "1.9.8"
+        versionCode = 19
+        versionName = "1.9.9"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
