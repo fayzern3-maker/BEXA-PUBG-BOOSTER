@@ -56,7 +56,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(18), dp(22), dp(18), dp(18))
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         scroll.addView(content)
         setContentView(scroll)
