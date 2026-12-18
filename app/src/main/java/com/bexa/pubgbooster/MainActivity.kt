@@ -112,6 +112,7 @@ class MainActivity : Activity() {
     private fun launchPubg() {
         val knownPackages = listOf(
             "com.tencent.ig",       // Global
+            "com.tencent.igfit",    // PUBG MOBILE FLASH
             "com.pubg.imobile",     // BGMI
             "com.pubg.krmobile",    // Korea
             "com.vng.pubgmobile",   // Vietnam
