@@ -41,11 +41,13 @@ Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 6. Reopen history and clear it; confirm the list becomes empty.
 7. Reopen BEXA and confirm selected game/profile preferences persist.
 
+
 ## Stage 10 — Build and device verification
 - Added `.github/workflows/android-debug.yml` for reproducible CI debug-APK builds.
 - Added `build_debug.sh` and `build_debug.bat` for local builds.
 - Added `STAGE-10-BUILD-AND-DEVICE-TEST.md` with toolchain requirements and Redmi 9C acceptance tests.
 - Gradle compilation and physical-device tests remain pending; no APK is claimed as built.
+
 
 ## v1.9.1 source-package corrections
 - Local build scripts now accept JDK 17 or 21, including the JDK 21 toolchain already available in current Termux installations.
@@ -53,6 +55,7 @@ Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 - Build scripts now validate Android SDK Platform 35 and Build Tools 35.0.0 before starting Gradle.
 - These source changes do not repair a broken Termux system `aapt2` package; that is a separate host-package/library issue. Android Gradle Plugin resolves its own AAPT2 tool.
 - Native build on 32-bit ARM Termux remains unverified because Android SDK host tools may not support that userspace.
+
 
 ## v1.9.2 source corrections
 - Game picker no longer uses `MATCH_DEFAULT_ONLY`; it hid launcher apps whose launcher filter has no `CATEGORY_DEFAULT`, so the game could be missing from the list.
@@ -64,11 +67,13 @@ Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 - `build_debug.sh`: version detection no longer risks a SIGPIPE failure under `pipefail`.
 - Gradle compilation and device tests still NOT run in this environment.
 
+
 ## v1.9.3
 - `targetSdk` raised from 30 to 34 (compileSdk stays 35).
 - PUBG guide section/dialog titles are no longer tied to a single phone model; Redmi 9C stays as an example.
 - Gradle wrapper is not included (its jar cannot be generated offline). Generate once with `gradle wrapper --gradle-version 8.7`, then use `./gradlew :app:assembleDebug`.
 - Gradle compilation and device tests still NOT run in this environment.
+
 
 ## v1.9.4
 - README title now matches the real version (it still said v1.9.2).
@@ -79,11 +84,13 @@ Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 - CI job has a 30-minute timeout.
 - Gradle compilation and device tests still NOT run in this environment.
 
+
 ## v1.9.5
 - Added a launcher icon: silver lightning bolt on a dark background.
 - Adaptive icon (`mipmap-anydpi-v26`) for Android 8+; vector fallback (`mipmap-anydpi`) for Android 6-7 (minSdk 23). Square and round variants.
 - `AndroidManifest.xml` now sets `android:icon` and `android:roundIcon`.
 - Gradle compilation and device tests still NOT run in this environment.
+
 
 ## v1.9.6
 - Dashboard/status now also reads battery percent, charging state and free internal storage (all public Android APIs, no new permissions).
