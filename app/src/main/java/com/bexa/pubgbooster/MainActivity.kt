@@ -48,7 +48,7 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_LOW_PROFILE or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_NEVER
         }
