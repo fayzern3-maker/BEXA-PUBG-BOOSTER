@@ -110,12 +110,43 @@ class MainActivity : Activity() {
     } catch (_: Exception) { "Aniqlanmadi" }
 
     private fun launchPubg() {
-        val packages = listOf("com.tencent.ig", "com.pubg.imobile", "com.rekoo.pubgm")
-        val found = packages.firstNotNullOfOrNull { packageName ->
+        val knownPackages = listOf(
+            "com.tencent.ig",       // Global
+            "com.pubg.imobile",     // BGMI
+            "com.pubg.krmobile",    // Korea
+            "com.vng.pubgmobile",   // Vietnam
+            "com.rekoo.pubgm",      // Taiwan
+            "com.tencent.iglite"    // Lite
+        )
+
+        val knownIntent = knownPackages.firstNotNullOfOrNull { packageName ->
             try { packageManager.getLaunchIntentForPackage(packageName) } catch (_: Exception) { null }
         }
-        if (found != null) startActivity(found) else {
-            status.text = "PUBG Mobile topilmadi. O‘yin o‘rnatilganini tekshiring."
+
+        val fallbackIntent = if (knownIntent == null) {
+            val launcherQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            packageManager.queryIntentActivities(launcherQuery, 0)
+                .asSequence()
+                .filter { result ->
+                    val appName = result.loadLabel(packageManager).toString()
+                    appName.contains("PUBG", ignoreCase = true) &&
+                        !appName.contains("NEW STATE", ignoreCase = true)
+                }
+                .mapNotNull { result ->
+                    try {
+                        packageManager.getLaunchIntentForPackage(result.activityInfo.packageName)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                .firstOrNull()
+        } else null
+
+        val launchIntent = knownIntent ?: fallbackIntent
+        if (launchIntent != null) {
+            startActivity(launchIntent)
+        } else {
+            status.text = "PUBG Mobile aniqlanmadi. Global, BGMI, KR, VN, Taiwan yoki Lite versiyasi o‘rnatilganini tekshiring."
         }
     }
 
