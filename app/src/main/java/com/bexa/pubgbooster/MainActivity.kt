@@ -4,188 +4,236 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.os.StatFs
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 
 class MainActivity : Activity() {
-    private val dark = Color.rgb(12, 14, 18)
-    private val cardColor = Color.rgb(27, 30, 36)
-    private val silver = Color.rgb(220, 225, 233)
-    private val muted = Color.rgb(150, 158, 170)
-    private val accent = Color.rgb(190, 200, 215)
-    private lateinit var dashboard: LinearLayout
-    private lateinit var status: TextView
+    private val background = Color.rgb(5, 5, 7)
+    private val panelColor = Color.rgb(19, 20, 23)
+    private val silver = Color.rgb(232, 234, 238)
+    private val muted = Color.rgb(145, 149, 157)
+    private val green = Color.rgb(45, 220, 119)
+    private val prefs by lazy { getSharedPreferences("booster_state", Context.MODE_PRIVATE) }
+
+    private lateinit var boostButton: LightningToggleView
+    private lateinit var stateLabel: TextView
+    private lateinit var ramUsed: TextView
+    private lateinit var ramFree: TextView
+    private lateinit var temperature: TextView
+    private lateinit var deviceState: TextView
+    private lateinit var pubgState: TextView
+    private lateinit var storageState: TextView
+
+    private var boostActive = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = dark
-        window.navigationBarColor = dark
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LOW_PROFILE
-        val scroll = ScrollView(this)
-        dashboard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(28))
-            setBackgroundColor(dark)
+        boostActive = prefs.getBoolean("boost_active", false)
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LOW_PROFILE or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(background)
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
         }
-        scroll.addView(dashboard)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(18), dp(22), dp(18), dp(18))
+            setBackgroundColor(background)
+        }
+        scroll.addView(content)
         setContentView(scroll)
-        buildScreen()
+
+        content.addView(text("PUBG BOOSTER", 27, silver, true, Gravity.CENTER))
+        content.addView(text("LIGHTWEIGHT • SAFE MODE", 10, muted, true, Gravity.CENTER), margin(0, 3, 0, 12))
+
+        stateLabel = text("", 13, muted, true, Gravity.CENTER)
+        content.addView(stateLabel, margin(0, 0, 0, 3))
+
+        boostButton = LightningToggleView(this).apply {
+            isActive = boostActive
+            contentDescription = "BOOST holatini almashtirish"
+            setOnClickListener { toggleBoost() }
+        }
+        content.addView(boostButton, LinearLayout.LayoutParams(dp(236), dp(236)).apply {
+            gravity = Gravity.CENTER
+            topMargin = dp(2)
+            bottomMargin = dp(16)
+        })
+
+        content.addView(text("QURILMA MA’LUMOTLARI", 12, muted, true, Gravity.START), margin(2, 0, 0, 5))
+        val rowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        ramUsed = text("--", 21, silver, true)
+        ramFree = text("--", 21, silver, true)
+        rowOne.addView(infoCard("RAM ISHLATILISHI", ramUsed), weightedCard())
+        rowOne.addView(infoCard("BO‘SH RAM", ramFree), weightedCard())
+        content.addView(rowOne)
+
+        val rowTwo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        temperature = text("--", 21, silver, true)
+        deviceState = text("--", 18, green, true)
+        rowTwo.addView(infoCard("HARORAT", temperature), weightedCard())
+        rowTwo.addView(infoCard("QURILMA HOLATI", deviceState), weightedCard())
+        content.addView(rowTwo)
+
+        pubgState = text("--", 18, silver, true)
+        content.addView(infoCard("PUBG FLASH", pubgState), margin(0, 5, 0, 0))
+
+        storageState = text("--", 12, muted)
+        content.addView(storageState, margin(2, 10, 2, 0))
+        content.addView(text("OWNER AZAMJONOV", 18, silver, true, Gravity.CENTER), margin(0, 22, 0, 0))
+        content.addView(text("PUBG BOOSTER", 10, muted, true, Gravity.CENTER), margin(0, 2, 0, 0))
         refreshDashboard()
     }
 
-    private fun buildScreen() {
-        dashboard.removeAllViews()
-        dashboard.addView(label("BEXA", 14, accent, true))
-        dashboard.addView(label("PUBG BOOSTER", 28, Color.WHITE, true))
-        dashboard.addView(label("${Build.MANUFACTURER} ${Build.MODEL}  •  Android ${Build.VERSION.RELEASE}", 12, muted))
-        dashboard.addView(space(22))
-        dashboard.addView(label("DEVICE HEALTH", 13, accent, true))
-        status = label("Qurilma holati tekshirilmoqda...", 14, silver)
-        panel(status)
-        dashboard.addView(space(12))
-        dashboard.addView(label("PERFORMANCE SNAPSHOT", 13, accent, true))
-        val memory = memoryInfo()
-        panel(label("RAM: ${memory.first}\nBo‘sh RAM: ${memory.second}", 15, silver))
-        panel(label("Ichki xotira: ${storageInfo()}", 15, silver))
-        panel(label("Android API: ${Build.VERSION.SDK_INT}\nModel: ${Build.MODEL}", 14, silver))
-        dashboard.addView(space(12))
-        dashboard.addView(label("GAME LAUNCHER", 13, accent, true))
-        panel(label("PUBG Mobile global yoki boshqa o‘rnatilgan nashrni tanlangan ilovalar ro‘yxatidan ishga tushiring.", 13, muted))
-        actionButton("PUBG MOBILE'NI ISHGA TUSHIRISH") { launchPubg() }
-        actionButton("QURILMANI QAYTA TEKSHIRISH") { refreshDashboard() }
-        dashboard.addView(space(12))
-        dashboard.addView(label("SAFE OPTIMIZATION", 13, accent, true))
-        panel(label("• O‘yin oldidan keraksiz ilovalarni yoping.\n• Batareya quvvati yetarli bo‘lsin.\n• Telefon qizib ketgan bo‘lsa sovishini kuting.\n• Grafikani PUBG ichidagi sozlamalardan moslang.\n• Barqaror FPS uchun fon yuklamasini kamaytiring.", 13, silver))
-        dashboard.addView(space(10))
-        dashboard.addView(label("Eslatma: ilova tizim yoki PUBG fayllarini o‘zgartirmaydi, root talab qilmaydi va FPSni kafolatlamaydi.", 11, muted))
+    override fun onResume() {
+        super.onResume()
+        if (::boostButton.isInitialized) refreshDashboard()
+    }
+
+    private fun toggleBoost() {
+        boostActive = !boostActive
+        prefs.edit().putBoolean("boost_active", boostActive).apply()
+        boostButton.isActive = boostActive
+        boostButton.invalidate()
+        refreshDashboard()
     }
 
     private fun refreshDashboard() {
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val info = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(info)
-        val total = info.totalMem / 1024L / 1024L
-        val free = info.availMem / 1024L / 1024L
-        val used = (total - free).coerceAtLeast(0)
-        val percent = if (total > 0) used * 100 / total else 0
-        val thermal = if (Build.VERSION.SDK_INT >= 29) {
-            when (getSystemService(android.os.PowerManager::class.java).currentThermalStatus) {
-                0 -> "Normal"
-                1 -> "Yengil"
-                2 -> "O‘rtacha"
-                3 -> "Yuqori"
-                4 -> "Jiddiy"
-                5 -> "Favqulodda"
-                else -> "Noma’lum"
-            }
-        } else "Android API 29 dan past"
-        status.text = "RAM ishlatilishi: $percent% ($used / $total MB)\nBo‘sh RAM: $free MB\nTermal holat: $thermal\nHolat: ${if (info.lowMemory) "RAM kam — fon ilovalarini yoping" else "Me’yoriy"}"
-    }
+        val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
 
-    private fun memoryInfo(): Pair<String, String> {
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val info = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(info)
-        val total = info.totalMem / 1024L / 1024L
-        val free = info.availMem / 1024L / 1024L
-        return "${total} MB" to "${free} MB"
-    }
+        val totalMb = memory.totalMem / 1024L / 1024L
+        val freeMb = memory.availMem / 1024L / 1024L
+        val usedPercent = if (totalMb > 0) ((totalMb - freeMb).coerceAtLeast(0) * 100 / totalMb) else 0
+        ramUsed.text = "$usedPercent%"
+        ramFree.text = formatMemory(freeMb)
 
-    private fun storageInfo(): String = try {
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val rawTemp = battery?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        temperature.text = if (rawTemp > 0) String.format(Locale.US, "%.1f°C", rawTemp / 10f) else "N/A"
+
+        val hot = if (Build.VERSION.SDK_INT >= 29) {
+            val power = getSystemService(android.os.PowerManager::class.java)
+            power.currentThermalStatus >= 3
+        } else false
+        deviceState.text = if (hot || memory.lowMemory) "DIQQAT" else "YAXSHI"
+        deviceState.setTextColor(if (hot || memory.lowMemory) Color.rgb(255, 177, 64) else green)
+
+        val flashInstalled = try {
+            packageManager.getLaunchIntentForPackage("com.tencent.igfit") != null
+        } catch (_: Exception) { false }
+        pubgState.text = if (flashInstalled) "O‘RNATILGAN" else "TOPILMADI"
+        pubgState.setTextColor(if (flashInstalled) green else muted)
+
         val stat = StatFs(filesDir.absolutePath)
-        val free = stat.availableBytes / 1024L / 1024L / 1024L
-        val total = stat.totalBytes / 1024L / 1024L / 1024L
-        "${free} GB bo‘sh / ${total} GB"
-    } catch (_: Exception) { "Aniqlanmadi" }
-
-    private fun launchPubg() {
-        val knownPackages = listOf(
-            "com.tencent.ig",       // Global
-            "com.tencent.igfit",    // PUBG MOBILE FLASH
-            "com.pubg.imobile",     // BGMI
-            "com.pubg.krmobile",    // Korea
-            "com.vng.pubgmobile",   // Vietnam
-            "com.rekoo.pubgm",      // Taiwan
-            "com.tencent.iglite"    // Lite
-        )
-
-        val knownIntent = knownPackages.firstNotNullOfOrNull { packageName ->
-            try { packageManager.getLaunchIntentForPackage(packageName) } catch (_: Exception) { null }
-        }
-
-        val fallbackIntent = if (knownIntent == null) {
-            val launcherQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            packageManager.queryIntentActivities(launcherQuery, 0)
-                .asSequence()
-                .filter { result ->
-                    val appName = result.loadLabel(packageManager).toString()
-                    appName.contains("PUBG", ignoreCase = true) &&
-                        !appName.contains("NEW STATE", ignoreCase = true)
-                }
-                .mapNotNull { result ->
-                    try {
-                        packageManager.getLaunchIntentForPackage(result.activityInfo.packageName)
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-                .firstOrNull()
-        } else null
-
-        val launchIntent = knownIntent ?: fallbackIntent
-        if (launchIntent != null) {
-            startActivity(launchIntent)
-        } else {
-            status.text = "PUBG Mobile aniqlanmadi. Global, BGMI, KR, VN, Taiwan yoki Lite versiyasi o‘rnatilganini tekshiring."
-        }
+        val freeStorage = stat.availableBytes / 1024L / 1024L / 1024L
+        storageState.text = "ICHKI XOTIRA: $freeStorage GB bo‘sh  •  ANDROID ${Build.VERSION.RELEASE}"
+        stateLabel.text = if (boostActive) "BOOST ACTIVE" else "BOOST READY"
+        stateLabel.setTextColor(if (boostActive) green else muted)
     }
 
-    private fun actionButton(title: String, action: () -> Unit) {
-        val button = Button(this).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            isAllCaps = false
-            setBackgroundColor(Color.rgb(65, 73, 86))
-            setOnClickListener { action() }
-        }
-        dashboard.addView(button, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-    }
+    private fun formatMemory(mb: Long): String =
+        if (mb >= 1024) String.format(Locale.US, "%.1f GB", mb / 1024f) else "$mb MB"
 
-    private fun panel(view: View) {
-        val box = LinearLayout(this).apply {
+    private fun infoCard(title: String, value: TextView): LinearLayout =
+        LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(14), dp(15), dp(14))
-            setBackgroundColor(cardColor)
-        }
-        box.addView(view)
-        dashboard.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-    }
-
-    private fun label(value: String, size: Int, color: Int, bold: Boolean = false) =
-        TextView(this).apply {
-            text = value
-            textSize = size.toFloat()
-            setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.START
-            setLineSpacing(dp(3).toFloat(), 1f)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(12), dp(10), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(panelColor)
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), Color.rgb(45, 47, 52))
+            }
+            addView(text(title, 10, muted, true))
+            addView(value, margin(0, 5, 0, 0))
         }
 
-    private fun space(height: Int) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(height))
+    private fun weightedCard() = LinearLayout.LayoutParams(0, dp(84), 1f).apply {
+        setMargins(dp(3), dp(3), dp(3), dp(3))
     }
+
+    private fun text(
+        value: String,
+        size: Int,
+        color: Int,
+        bold: Boolean = false,
+        gravityValue: Int = Gravity.START
+    ) = TextView(this).apply {
+        text = value
+        textSize = size.toFloat()
+        setTextColor(color)
+        gravity = gravityValue
+        if (bold) typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        includeFontPadding = true
+        setLineSpacing(dp(2).toFloat(), 1f)
+    }
+
+    private fun margin(left: Int, top: Int, right: Int, bottom: Int) =
+        LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(dp(left), dp(top), dp(right), dp(bottom))
+        }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private inner class LightningToggleView(context: Context) : View(context) {
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+        }
+        var isActive = false
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(width, height) * 0.43f
+            ringPaint.style = Paint.Style.STROKE
+            ringPaint.strokeWidth = dp(3).toFloat()
+            ringPaint.color = if (isActive) green else silver
+            canvas.drawCircle(cx, cy, radius, ringPaint)
+            ringPaint.strokeWidth = dp(1).toFloat()
+            ringPaint.color = Color.rgb(65, 68, 74)
+            canvas.drawCircle(cx, cy, radius - dp(10), ringPaint)
+
+            val bolt = Path().apply {
+                moveTo(cx + radius * 0.12f, cy - radius * 0.63f)
+                lineTo(cx - radius * 0.34f, cy + radius * 0.02f)
+                lineTo(cx - radius * 0.02f, cy + radius * 0.02f)
+                lineTo(cx - radius * 0.17f, cy + radius * 0.58f)
+                lineTo(cx + radius * 0.37f, cy - radius * 0.12f)
+                lineTo(cx + radius * 0.06f, cy - radius * 0.12f)
+                close()
+            }
+            boltPaint.color = if (isActive) green else Color.WHITE
+            canvas.drawPath(bolt, boltPaint)
+
+            labelPaint.color = silver
+            labelPaint.textSize = dp(20).toFloat()
+            canvas.drawText(if (isActive) "BOOST ON" else "BOOST", cx, cy + radius * 0.78f, labelPaint)
+        }
+    }
 }
