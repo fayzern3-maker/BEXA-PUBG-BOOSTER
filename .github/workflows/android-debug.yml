@@ -1,4 +1,4 @@
-name: Android Debug APK
+name: BEXA PUBG BOOSTER Android APK
 on:
   push:
     branches: [ main, master ]
