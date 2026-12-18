@@ -161,7 +161,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(12), dp(10), dp(12))
-            background = android.graphics.drawable.GradientDrawable().apply {
+            this.background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(panelColor)
                 cornerRadius = dp(17).toFloat()
                 setStroke(dp(1), Color.rgb(45, 47, 52))
