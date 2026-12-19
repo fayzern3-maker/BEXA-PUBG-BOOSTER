@@ -145,6 +145,31 @@ class MainActivity : Activity() {
         boostButton.isActive = boostActive
         boostButton.invalidate()
         refreshDashboard()
+        if (boostActive) prepareGameSession()
+        else gameActionLabel.text = "BOOST o‘chirildi. Monitoring to‘xtatildi; telefon sozlamalari o‘zgartirilmadi."
+    }
+
+    private fun prepareGameSession() {
+        val game = detectedGame
+        if (game == null) {
+            gameActionLabel.text = "PUBG topilmadi. O‘yin o‘rnatilganini tekshiring. BOOST monitoring rejimida qoldi."
+            return
+        }
+
+        val powerManager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (powerManager.isPowerSaveMode) {
+            gameActionLabel.text = "ENERGIYA TEJASH YOQILGAN. Uni o‘chiring, BEXA'ga qayting va BOOST tugmasini qayta bosing."
+            openBatterySettings()
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= 29 && powerManager.currentThermalStatus >= 3) {
+            gameActionLabel.text = "TELEFON JUDA QIZIGAN. O‘yinni hozir ochmaymiz. Qurilmani sovuting, so‘ng BOOST'ni qayta bosing."
+            return
+        }
+
+        gameActionLabel.text = "TAYYOR: PUBG ishga tushirilmoqda. BEXA oynasi yopiladi va o‘zining UI resurslarini bo‘shatadi. Android boshqa ilovalar RAM'ini majburan tozalamaydi."
+        launchDetectedGame()
     }
 
     private fun refreshDashboard() {
@@ -203,7 +228,12 @@ class MainActivity : Activity() {
         }
         packageManager.getLaunchIntentForPackage(game.id)?.let { intent ->
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(intent)
+            try {
+                startActivity(intent)
+                finish()
+            } catch (_: Exception) {
+                gameActionLabel.text = "PUBG ishga tushmadi. O‘yinni telefon menyusidan ochib ko‘ring."
+            }
         }
     }
 
