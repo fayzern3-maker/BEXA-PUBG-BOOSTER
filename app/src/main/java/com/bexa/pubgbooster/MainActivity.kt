@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var pubgState: TextView
     private lateinit var storageState: TextView
     private lateinit var gameActionLabel: TextView
+    private lateinit var fpsCapabilityLabel: TextView
+    private lateinit var fpsProfileLabel: TextView
 
     private data class GamePackage(val id: String, val label: String)
     private val supportedGames = listOf(
@@ -123,6 +125,26 @@ class MainActivity : Activity() {
         systemActions.addView(actionButton("ENERGIYA SOZLAMALARI") { openBatterySettings() }, weightedCard())
         systemActions.addView(actionButton("EKRAN SOZLAMALARI") { openDisplaySettings() }, weightedCard())
         content.addView(systemActions, margin(0, 3, 0, 0))
+
+        content.addView(text("FPS PROFILI", 12, muted, true, Gravity.START), margin(2, 12, 0, 5))
+        fpsCapabilityLabel = text("--", 12, silver, true)
+        content.addView(infoCard("EKRAN IMKONIYATI", fpsCapabilityLabel), margin(0, 2, 0, 0))
+        fpsProfileLabel = text("--", 11, muted)
+        content.addView(fpsProfileLabel, margin(3, 7, 3, 2))
+        val fpsRows = listOf(listOf(30, 40, 60), listOf(90, 120))
+        fpsRows.forEach { row ->
+            val rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.forEach { fps ->
+                val button = actionButton("$fps FPS") { selectFpsProfile(fps) }
+                button.isEnabled = fps <= getMaximumDisplayHz() + 0.5f
+                rowLayout.addView(button, weightedCard())
+            }
+            if (row.size < 3) {
+                rowLayout.addView(View(this), LinearLayout.LayoutParams(0, dp(1), (3 - row.size).toFloat()))
+            }
+            content.addView(rowLayout, margin(0, 1, 0, 0))
+        }
+        content.addView(actionButton("EKRAN YANGILANISHINI SOZLASH") { openDisplaySettings() }, margin(3, 3, 3, 0))
 
         gameActionLabel = text("BOOST: PUBG uchun tayyorgarlik holatini kuzatadi. Quvvat tejashni o‘chirish va ekran yangilanishini tekshirish tizim sozlamalarida bajariladi. Root bo‘lmasa boshqa ilovaning CPU/GPU/RAM resurslarini majburan o‘zgartirib bo‘lmaydi.", 10, muted)
         content.addView(gameActionLabel, margin(3, 7, 3, 0))
@@ -216,8 +238,36 @@ class MainActivity : Activity() {
         val stat = StatFs(filesDir.absolutePath)
         val freeStorage = stat.availableBytes / 1024L / 1024L / 1024L
         storageState.text = "ICHKI XOTIRA: $freeStorage GB bo‘sh  •  ANDROID ${Build.VERSION.RELEASE}"
+        refreshFpsProfileUi()
         stateLabel.text = if (boostActive) "BOOST ACTIVE" else "BOOST READY"
         stateLabel.setTextColor(if (boostActive) green else muted)
+    }
+
+    private fun getMaximumDisplayHz(): Float {
+        val display = windowManager.defaultDisplay
+        return try {
+            display.supportedModes.maxOfOrNull { it.refreshRate } ?: display.refreshRate
+        } catch (_: Exception) {
+            display.refreshRate
+        }
+    }
+
+    private fun selectFpsProfile(fps: Int) {
+        val maximumHz = getMaximumDisplayHz()
+        if (fps > maximumHz + 0.5f) {
+            gameActionLabel.text = "$fps FPS profili tanlanmadi: ekran maksimal ${maximumHz.toInt()} Hz ni qo‘llaydi."
+            return
+        }
+        prefs.edit().putInt("fps_profile", fps).apply()
+        refreshFpsProfileUi()
+        gameActionLabel.text = "$fps FPS profil tavsiyasi saqlandi. Bu PUBG ichidagi FPS limitini o‘zgartirmaydi; faqat qurilma ekraniga mos profilni belgilaydi."
+    }
+
+    private fun refreshFpsProfileUi() {
+        val maximumHz = getMaximumDisplayHz()
+        val selected = prefs.getInt("fps_profile", minOf(60, maximumHz.toInt().coerceAtLeast(30)))
+        fpsCapabilityLabel.text = String.format(Locale.US, "Maksimal %.0f Hz • Joriy %.0f Hz", maximumHz, windowManager.defaultDisplay.refreshRate)
+        fpsProfileLabel.text = "TANLANGAN PROFIL: $selected FPS  •  Yuqori Hz ekranni yangilash chastotasi; PUBG FPS kafolati emas."
     }
 
     private fun launchDetectedGame() {
