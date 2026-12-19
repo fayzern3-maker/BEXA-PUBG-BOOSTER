@@ -36,7 +36,19 @@ class MainActivity : Activity() {
     private lateinit var deviceState: TextView
     private lateinit var pubgState: TextView
     private lateinit var storageState: TextView
+    private lateinit var gameActionLabel: TextView
 
+    private data class GamePackage(val id: String, val label: String)
+    private val supportedGames = listOf(
+        "com.tencent.igfit",
+        "com.tencent.ig",
+        "com.pubg.imobile",
+        "com.pubg.krmobile",
+        "com.vng.pubgmobile",
+        "com.rekoo.pubgm",
+        "com.tencent.iglite"
+    )
+    private var detectedGame: GamePackage? = null
     private var boostActive = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,7 +108,14 @@ class MainActivity : Activity() {
         content.addView(rowTwo)
 
         pubgState = text("--", 18, silver, true)
-        content.addView(infoCard("PUBG FLASH", pubgState), margin(0, 5, 0, 0))
+        content.addView(infoCard("PUBG / PUBG FLASH", pubgState), margin(0, 5, 0, 0))
+
+        val gameActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        gameActions.addView(actionButton("O‘YINNI OCHISH") { launchDetectedGame() }, weightedCard())
+        gameActions.addView(actionButton("PUBG SOZLAMALARI") { openDetectedGameSettings() }, weightedCard())
+        content.addView(gameActions, margin(0, 3, 0, 0))
+        gameActionLabel = text("BOOST qurilma holatini kuzatadi. Android boshqa ilovalarning RAM/CPU sini majburan o‘zgartirishga ruxsat bermaydi.", 10, muted)
+        content.addView(gameActionLabel, margin(3, 7, 3, 0))
 
         storageState = text("--", 12, muted)
         content.addView(storageState, margin(2, 10, 2, 0))
@@ -140,17 +159,65 @@ class MainActivity : Activity() {
         deviceState.text = if (hot || memory.lowMemory) "DIQQAT" else "YAXSHI"
         deviceState.setTextColor(if (hot || memory.lowMemory) Color.rgb(255, 177, 64) else green)
 
-        val flashInstalled = try {
-            packageManager.getLaunchIntentForPackage("com.tencent.igfit") != null
-        } catch (_: Exception) { false }
-        pubgState.text = if (flashInstalled) "O‘RNATILGAN" else "TOPILMADI"
-        pubgState.setTextColor(if (flashInstalled) green else muted)
+        detectedGame = supportedGames.firstNotNullOfOrNull { packageId ->
+            try {
+                val launchIntent = packageManager.getLaunchIntentForPackage(packageId)
+                if (launchIntent == null) null else {
+                    val appInfo = packageManager.getApplicationInfo(packageId, 0)
+                    GamePackage(packageId, packageManager.getApplicationLabel(appInfo).toString())
+                }
+            } catch (_: Exception) { null }
+        }
+        pubgState.text = detectedGame?.let { "TOPILDI: ${it.label}" } ?: "O‘RNATILMAGAN"
+        pubgState.setTextColor(if (detectedGame != null) green else muted)
 
         val stat = StatFs(filesDir.absolutePath)
         val freeStorage = stat.availableBytes / 1024L / 1024L / 1024L
         storageState.text = "ICHKI XOTIRA: $freeStorage GB bo‘sh  •  ANDROID ${Build.VERSION.RELEASE}"
         stateLabel.text = if (boostActive) "BOOST ACTIVE" else "BOOST READY"
         stateLabel.setTextColor(if (boostActive) green else muted)
+    }
+
+    private fun launchDetectedGame() {
+        val game = detectedGame
+        if (game == null) {
+            gameActionLabel.text = "PUBG topilmadi. O‘yin o‘rnatilganini tekshiring."
+            return
+        }
+        packageManager.getLaunchIntentForPackage(game.id)?.let { intent ->
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        }
+    }
+
+    private fun openDetectedGameSettings() {
+        val game = detectedGame
+        if (game == null) {
+            gameActionLabel.text = "Avval PUBG yoki PUBG FLASH o‘rnating."
+            return
+        }
+        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.parse("package:${game.id}")
+        }
+        startActivity(intent)
+        gameActionLabel.text = "Battery bo‘limida Unrestricted mavjud bo‘lsa, tanlang. Bu sozlama qurilmaga qarab farq qiladi."
+    }
+
+    private fun actionButton(label: String, action: () -> Unit) = TextView(this).apply {
+        text = label
+        textSize = 11f
+        gravity = Gravity.CENTER
+        setTextColor(silver)
+        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        setPadding(dp(8), dp(13), dp(8), dp(13))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(panelColor)
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(1), Color.rgb(55, 58, 64))
+        }
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { action() }
     }
 
     private fun formatMemory(mb: Long): String =
