@@ -34,3 +34,5 @@ jobs:
           retention-days: 14
 
 # Build verification for v1.9.11
+
+# Build verification for v1.9.12
