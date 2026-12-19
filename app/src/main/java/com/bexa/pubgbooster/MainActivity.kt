@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var ramFree: TextView
     private lateinit var temperature: TextView
     private lateinit var deviceState: TextView
+    private lateinit var powerState: TextView
     private lateinit var pubgState: TextView
     private lateinit var storageState: TextView
     private lateinit var gameActionLabel: TextView
@@ -107,6 +108,9 @@ class MainActivity : Activity() {
         rowTwo.addView(infoCard("QURILMA HOLATI", deviceState), weightedCard())
         content.addView(rowTwo)
 
+        powerState = text("--", 17, silver, true)
+        content.addView(infoCard("ENERGIYA TEJASH HOLATI", powerState), margin(0, 3, 0, 0))
+
         pubgState = text("--", 18, silver, true)
         content.addView(infoCard("PUBG / PUBG FLASH", pubgState), margin(0, 5, 0, 0))
 
@@ -114,7 +118,13 @@ class MainActivity : Activity() {
         gameActions.addView(actionButton("O‘YINNI OCHISH") { launchDetectedGame() }, weightedCard())
         gameActions.addView(actionButton("PUBG SOZLAMALARI") { openDetectedGameSettings() }, weightedCard())
         content.addView(gameActions, margin(0, 3, 0, 0))
-        gameActionLabel = text("BOOST qurilma holatini kuzatadi. Android boshqa ilovalarning RAM/CPU sini majburan o‘zgartirishga ruxsat bermaydi.", 10, muted)
+
+        val systemActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        systemActions.addView(actionButton("ENERGIYA SOZLAMALARI") { openBatterySettings() }, weightedCard())
+        systemActions.addView(actionButton("EKRAN SOZLAMALARI") { openDisplaySettings() }, weightedCard())
+        content.addView(systemActions, margin(0, 3, 0, 0))
+
+        gameActionLabel = text("BOOST: PUBG uchun tayyorgarlik holatini kuzatadi. Quvvat tejashni o‘chirish va ekran yangilanishini tekshirish tizim sozlamalarida bajariladi. Root bo‘lmasa boshqa ilovaning CPU/GPU/RAM resurslarini majburan o‘zgartirib bo‘lmaydi.", 10, muted)
         content.addView(gameActionLabel, margin(3, 7, 3, 0))
 
         storageState = text("--", 12, muted)
@@ -152,12 +162,19 @@ class MainActivity : Activity() {
         val rawTemp = battery?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         temperature.text = if (rawTemp > 0) String.format(Locale.US, "%.1f°C", rawTemp / 10f) else "N/A"
 
-        val hot = if (Build.VERSION.SDK_INT >= 29) {
-            val power = getSystemService(android.os.PowerManager::class.java)
-            power.currentThermalStatus >= 3
-        } else false
-        deviceState.text = if (hot || memory.lowMemory) "DIQQAT" else "YAXSHI"
-        deviceState.setTextColor(if (hot || memory.lowMemory) Color.rgb(255, 177, 64) else green)
+        val powerManager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val saverEnabled = powerManager.isPowerSaveMode
+        val hot = if (Build.VERSION.SDK_INT >= 29) powerManager.currentThermalStatus >= 3 else false
+        val critical = hot || memory.lowMemory
+        deviceState.text = if (critical) "QIZIYAPTI / RAM KAM" else "YAXSHI"
+        deviceState.setTextColor(if (critical) Color.rgb(255, 177, 64) else green)
+        powerState.text = if (saverEnabled) "YOQILGAN — PUBG UCHUN O‘CHIRING" else "O‘CHIRILGAN — YAXSHI"
+        powerState.setTextColor(if (saverEnabled) Color.rgb(255, 177, 64) else green)
+        if (boostActive && saverEnabled) {
+            gameActionLabel.text = "ENERGIYA TEJASH YOQILGAN. Uni o‘chirish uchun ENERGIYA SOZLAMALARI tugmasini bosing."
+        } else if (boostActive && critical) {
+            gameActionLabel.text = "QURILMA QIZIGAN yoki RAM kam. Telefon sovishini kuting va keraksiz ilovalarni o‘zingiz yoping."
+        }
 
         detectedGame = supportedGames.firstNotNullOfOrNull { packageId ->
             try {
@@ -188,6 +205,24 @@ class MainActivity : Activity() {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
         }
+    }
+
+    private fun openBatterySettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS))
+        } catch (_: Exception) {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+        }
+        gameActionLabel.text = "Energiya tejash rejimini o‘chiring. Bu sozlama telefonning o‘yin paytidagi quvvat cheklovini kamaytirishi mumkin."
+    }
+
+    private fun openDisplaySettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
+        } catch (_: Exception) {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+        }
+        gameActionLabel.text = "Ekran sozlamalarida mavjud bo‘lsa, eng yuqori yangilanish chastotasini tanlang. Bu FPS kafolati emas."
     }
 
     private fun openDetectedGameSettings() {
